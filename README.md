@@ -1,449 +1,87 @@
-# Sales-Forecasting-Demand-Prediction-Platform
-Enterprise-grade sales forecasting platform leveraging SARIMA, Prophet, Machine Learning, Hybrid Models, and LSTM Deep Learning for demand prediction, uncertainty estimation, and business decision support.
+# Sales forecasting: which method would you trust with 48 months of data?
 
+I took four years of retail orders, added them up by month, hid the last 12 months, and asked four forecasting methods to predict them. Then I compared all four with the laziest forecast there is: "the same as this month last year".
 
-# 📈 Sales Forecasting & Inventory Analytics Platform
+**Short answer:** Prophet was the best of the four models. It makes smaller dollar errors than the lazy forecast, but on percentage error the lazy forecast still wins narrowly. The more complex models did not earn their place on a series this short.
 
-## Project Overview
+## Results
 
-This project is an end-to-end sales forecasting and business analytics platform developed to demonstrate how data-driven forecasting can support inventory planning, demand management, and strategic business decision-making.
+Trained on 36 months (2014 to 2016), tested on 12 months (2017). Lower is better.
 
-The project combines traditional statistical forecasting methods, machine learning models, deep learning approaches, and interactive business intelligence dashboards into a single analytical workflow.
+| Method | MAPE | RMSE | MAE |
+|---|---:|---:|---:|
+| Same month last year (baseline) | **24.5%** | $18,986 | $15,468 |
+| Prophet | 25.6% | **$15,228** | **$12,680** |
+| SARIMA | 28.9% | $16,677 | $13,853 |
+| SARIMA + XGBoost on the leftovers | 30.1% | $17,133 | not shown |
+| LightGBM | 35.0% | $29,794 | $21,689 |
 
-The solution was developed using Python and Streamlit and is designed to be adaptable across multiple industries including:
+MAPE is the average miss as a percentage of the month's sales. RMSE and MAE are the miss in dollars, and RMSE punishes big misses harder.
 
-* Retail
-* E-commerce
-* FMCG
-* Pharmaceutical Distribution
-* Supply Chain Operations
-* Inventory Management
+The model rows come from the saved notebook outputs. The baseline is not in the notebooks. I worked it out separately from the same monthly totals.
 
----
+## What I learned
 
-## Business Problem
+- **Prophet beats the baseline in dollars, not in percent.** Percentage error is harsh on small months, where a modest dollar miss looks huge. If the goal is planning cash or stock value, I would use Prophet. If someone only wants a quick percentage guide, last year's figure is hard to beat.
+- **LightGBM learned nothing here.** Once the lag features were built, only 23 training rows were left for 18 features. The final model is a single tree with no splits, so it predicts the training average every month. That is a data size problem, and tuning would not fix it.
+- **The hybrid made things worse.** XGBoost fitted the SARIMA leftovers almost perfectly in training (average miss of $61) and then added error on the test year. That is overfitting.
 
-Organizations often struggle to answer critical operational questions such as:
+## Why these methods
 
-* What will future sales look like?
-* Which products are likely to experience increased demand?
-* How much inventory should be ordered?
-* Which forecasting model provides the most accurate predictions?
-* How can management monitor performance through a single dashboard?
+| Choice | Reason |
+|---|---|
+| Monthly totals | Daily sales are too noisy and full of gaps. Monthly planning is a realistic use. |
+| Split by time, never at random | A random split would let the model see the future. |
+| SARIMA first | It is the standard method for a short series with a yearly pattern, and it is easy to explain. The order was picked by AIC on the training months only. |
+| Prophet | It handles a changing trend, a yearly pattern and US holidays without much tuning. |
+| LightGBM | A fair test of whether lag features add anything. With this little data they do not. |
+| Hybrid | A check on whether SARIMA leaves a pattern behind that a tree model can use. It did not here. |
 
-This project addresses these challenges through forecasting, analytics, and visualization.
+## What is in this repo
 
----
+| File | What it does | State |
+|---|---|---|
+| `01_EDA_decomposition.ipynb` | Loads the orders, builds the monthly series, looks at trend and season | Run |
+| `02_SARIMA.ipynb` | Picks, fits and tests SARIMA | Run |
+| `03_prophet.ipynb` | Fits and tests Prophet | Run |
+| `04_ML_forecasting.ipynb` | Lag features, LightGBM, comparison of three models | Run, except the cell that saves the model |
+| `05_hybrid_model.ipynb` | SARIMA plus XGBoost on the leftovers | Run |
+| `06_deep_learning_LSTM.ipynb` | PyTorch LSTM | Written, not run. No results claimed. |
+| `07_dataset_switcher.ipynb`, `08_dataset_loader.ipynb` | Reuse the same steps on other datasets | Written, not run |
+| `app.py` | Small Streamlit page: upload a CSV or Excel file and see its columns, missing values, summary statistics and a histogram | It explores data. It does not forecast. |
 
-# Project Workflow
+## Data
 
-## 1. Data Ingestion
+The Superstore sample dataset: 9,994 order lines from January 2014 to December 2017, with $2,297,201 in total sales. It is a well known practice dataset, not a real client's records. The file is not included here. The copy I used is on Kaggle as `vivek468/superstore-dataset-final`.
 
-The platform supports loading datasets from:
+## Run it
 
-* CSV files
-* Excel files
-* SQL Databases (extensible)
-* Data warehouses (future integration)
-
-Implemented through:
-
-```text
-07_dataset_switcher.ipynb
-08_dataset_loader.ipynb
+```
+pip install pandas numpy matplotlib seaborn statsmodels scikit-learn prophet lightgbm xgboost joblib kagglehub jupyter streamlit openpyxl
 ```
 
-### Features
+Download the CSV and open the notebooks in order, 01 to 05. Some cells still point to the file on my own computer, so change those paths to wherever you saved it.
 
-* Automatic file loading
-* Dataset validation
-* Missing value identification
-* Dataset switching
-* Interactive previews
+For the upload page:
 
----
-
-## 2. Exploratory Data Analysis (EDA)
-
-Implemented in:
-
-```text
-01_EDA_decomposition.ipynb
+```
+streamlit run app.py
 ```
 
-### Objectives
+## Limits
 
-* Understand sales behavior
-* Identify trends
-* Detect seasonality
-* Detect outliers
-* Evaluate data quality
+- One series and one test year. A different year could change the order of the top three.
+- The LightGBM test uses the real previous month as an input, which is an easier job than forecasting all 12 months ahead. It still came last.
+- Total sales only. It says nothing about which product to restock.
 
-### Analysis Performed
+## Next
 
-* Descriptive statistics
-* Time-series decomposition
-* Trend analysis
-* Seasonal analysis
-* Missing value analysis
-* Distribution analysis
+- Put the baseline inside the notebooks, so every model has to beat it.
+- Test over several start dates instead of one.
+- Forecast by category, where there is more data to learn from.
 
-### Business Value
-
-Provides insight into historical sales patterns and helps identify key drivers of demand.
-
----
-
-## 3. Feature Engineering
-
-Implemented in:
-
-```text
-02_feature_engineering.ipynb
-```
-
-### Features Created
-
-* Lag Features
-* Rolling Averages
-* Moving Statistics
-* Date-based Features
-
-  * Day
-  * Month
-  * Quarter
-  * Year
-* Seasonal Indicators
-
-### Business Value
-
-Transforms raw sales data into predictive features suitable for forecasting models.
-
----
-
-# Forecasting Models
-
-The project evaluates multiple forecasting techniques to identify the best-performing model.
-
----
-
-## 4. SARIMA Forecasting
-
-Implemented in:
-
-```text
-02_SARIMA.ipynb
-```
-
-### Purpose
-
-Captures:
-
-* Trend
-* Seasonality
-* Autocorrelation
-
-### Strengths
-
-* Interpretable
-* Effective for seasonal sales patterns
-* Industry-standard forecasting approach
-
----
-
-## 5. Prophet Forecasting
-
-Implemented in:
-
-```text
-03_prophet.ipynb
-```
-
-### Purpose
-
-Forecasts demand while handling:
-
-* Trend changes
-* Seasonality
-* Missing observations
-
-### Advantages
-
-* Robust forecasting
-* Easy interpretation
-* Business-friendly outputs
-
----
-
-## 6. Machine Learning Forecasting
-
-Implemented in:
-
-```text
-04_ML_forecasting.ipynb
-```
-
-### Models Evaluated
-
-* Random Forest
-* XGBoost
-* LightGBM
-
-### Features Used
-
-* Lag Variables
-* Rolling Windows
-* Seasonal Features
-
-### Advantages
-
-* Captures nonlinear patterns
-* Handles complex demand behavior
-* Improved forecasting accuracy
-
----
-
-## 7. Hybrid Forecasting Model
-
-Implemented in:
-
-```text
-05_hybrid_model.ipynb
-```
-
-### Approach
-
-Combines:
-
-* Statistical Forecasting
-* Machine Learning Forecasting
-
-### Benefits
-
-* Improved forecast stability
-* Reduced forecast error
-* Better handling of changing demand patterns
-
----
-
-## 8. Deep Learning Forecasting
-
-Implemented in:
-
-```text
-06_deep_learning_LSTM.ipynb
-```
-
-### Model
-
-Long Short-Term Memory (LSTM)
-
-### Purpose
-
-Captures:
-
-* Long-term temporal dependencies
-* Complex demand relationships
-* Sequential patterns
-
-### Advantages
-
-* Powerful for large-scale forecasting
-* Learns temporal structures automatically
-
----
-
-# Model Evaluation
-
-Models were compared using:
-
-### MAE
-
-Mean Absolute Error
-
-Measures average prediction error.
-
-### RMSE
-
-Root Mean Squared Error
-
-Penalizes larger forecasting errors.
-
-### MAPE
-
-Mean Absolute Percentage Error
-
-Provides business-friendly accuracy measurements.
-
----
-
-# Interactive Dashboard
-
-Built using:
-
-```text
-Streamlit
-```
-
-### Dashboard Capabilities
-
-#### Executive Dashboard
-
-Displays:
-
-* Dataset Overview
-* Key Metrics
-* Data Quality Indicators
-
-#### Forecasting Dashboard
-
-Visualizes:
-
-* Historical Sales
-* Forecast Results
-* Model Comparisons
-
-#### Product Analytics
-
-Displays:
-
-* Product Performance
-* Sales Distribution
-* Demand Patterns
-
-#### Inventory Planning
-
-Provides:
-
-* Reorder Recommendations
-* Demand Monitoring
-* Inventory Insights
-
-#### Data Ingestion
-
-Allows:
-
-* CSV Upload
-* Excel Upload
-* Dynamic Dataset Switching
-
----
-
-# Pharmaceutical Distribution Adaptation
-
-The forecasting framework was designed to be industry-agnostic and can be adapted to pharmaceutical distribution environments.
-
-Potential pharmaceutical applications include:
-
-### Product Analytics
-
-* Fast-moving medicines
-* Slow-moving medicines
-* Category demand analysis
-
-### Inventory Management
-
-* Reorder point calculation
-* Safety stock recommendations
-* Demand forecasting
-
-### Pricing Analytics
-
-* Competitor price comparisons
-* Margin optimization
-* Pricing strategy evaluation
-
-### Customer Analytics
-
-* Pharmacy performance
-* Payment reliability analysis
-* Customer segmentation
-
----
-
-# Technology Stack
-
-### Programming
-
-* Python
-
-### Data Analysis
-
-* Pandas
-* NumPy
-
-### Visualization
-
-* Matplotlib
-* Plotly
-* Streamlit
-
-### Forecasting
-
-* SARIMA
-* Prophet
-
-### Machine Learning
-
-* XGBoost
-* LightGBM
-* Random Forest
-
-### Deep Learning
-
-* TensorFlow
-* Keras
-* LSTM
-
-### Databases
-
-* SQL
-* MySQL (Extensible)
-
----
-
-# Key Outcomes
-
-This project demonstrates the ability to:
-
-✅ Clean and transform data
-
-✅ Perform exploratory data analysis
-
-✅ Engineer predictive features
-
-✅ Build forecasting models
-
-✅ Compare model performance
-
-✅ Develop interactive dashboards
-
-✅ Support inventory planning decisions
-
-✅ Generate business insights
-
-✅ Adapt forecasting frameworks to different industries
-
----
-
-## Future Enhancements
-
-* Real-time database integration
-* Automated forecasting pipelines
-* Inventory optimization engine
-* Forecast report generation
-* Cloud deployment
-* Pharmaceutical ERP integration
-
----
+I took the restocking question further in [retailpulse](https://github.com/miriamkiarie/retailpulse), which uses daily sales per item and decides how much to order.
 
 ## Author
 
 Miriam Kiarie
-
-Data Analytics | Forecasting | Machine Learning  | SQL | Python
-
----
-
-
-
